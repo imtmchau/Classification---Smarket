@@ -1,0 +1,798 @@
+---
+title: "Phân loại - Smarket"
+author: "Trần Minh Châu"
+date: "2026-03-09"
+output: html_document
+---
+
+# 1. The Stock Market Data - Dữ liệu thị trường chứng khoán
+
+Đầu tiên cần cài đặt thư viện ISLR để lấy dữ liệu mẫu:
+
+```{r}
+library(ISLR)
+data("Smarket")
+```
+
+Kiểm tra sơ bộ dữ liệu Smarket:
+
+```{r}
+names(Smarket) # Kiểm tra tên các biến
+```
+
+Tương ứng với mỗi ngày, bộ dữ liệu ghi nhận tỷ suất sinh lời của 5 ngày giao dịch liền trước đó, được đặt tên tương ứng từ `Lag1` đến `Lag5`. Bên cạnh đó, chúng ta cũng ghi nhận các biến: `Volume` (khối lượng cổ phiếu được giao dịch trong ngày liền trước, tính bằng tỷ cổ phiếu), `Today` (tỷ suất sinh lời của chính ngày đang xét) và `Direction` (chiều hướng biến động, cho biết thị trường Tăng (`Up`) hay Giảm (`Down`) trong ngày giao dịch đó)
+
+```{r}
+dim(Smarket) # Kiểm tra kích thước có
+```
+
+Bộ dữ liệu này bao gồm tỷ suất sinh lời tính theo phần trăm (percentage returns) của chỉ số chứng khoán S&P 500 trải dài qua 1.250 ngày, từ đầu năm 2001 đến cuối năm 2005
+
+Ta xem thống kê tóm tắt
+
+```{r}
+summary(Smarket)
+```
+
+Nhìn vào đây ta thấy
+
+Đối với Lag1 (Tỷ suất lợi nhuận ngày hôm trước):
+
+Mức giảm sâu nhất là -4.922, tức là ngày giảm sâu nhất là 4.922%
+
+Tứ phân vị thứ 1: 25% số ngày có tỷ suất lợi nhuận dưới -0.695%
+
+Trung vị (Median): 50% số ngày lợi nhuận dưới 0.039% và 50% số ngày trên mức này
+
+Trung bình (Mean): Lợi nhuận trung bình của tất cả 1250 ngày là 0.003834 (Rất sát 0, thể hiện thị trường biến động quanh mốc hòa vốn)
+
+Tứ phân vị thứ 3: 75% số ngày lợi nhuận dưới 0.59575%
+
+Ngày tăng mạnh nhất đạt mức 5.733%
+
+Tương tự với Lag2 (Tỷ suất lợi nhuận của 2 ngày trước)
+
+Đối với Volume (Khối lượng giao dịch)
+
+Khối lượng thấp nhất là 0.3561 tỷ cổ phiếu
+
+25% số ngày có khối lượng giao dịch dưới 1.2574 tỷ
+
+50% số ngày giao dịch dưới mức 1.4229 tỷ
+
+Mỗi ngày có 1.4783 tỷ cổ phiếu được giao dịch trên thị trường
+
+75% số ngày giao dịch dưới 1.6417 tỷ
+
+Số lượng cao nhất trong một ngày là 3.1525 tỷ cổ phiếu
+
+Xem sự tương quan giữa các biến với nhau với ma trận phân tán
+
+```{r}
+pairs(Smarket)
+```
+
+Nhìn vào các cặp ô của nhóm Lag: các chấm phân bố hoàn toàn ngẫu nhiên suy ra không có mối tương quan rõ ràng giữa các biến
+
+Nhìn vào ô giữa Year và Volume trục ngang biểu thị từng năm trục dọc biểu thị khối lượng giao dịch. Nhìn vào các cột điểm ta thấy nó nâng cao dần qua thời gian do đó có thể thấy khối lượng giao dịch cổ phiếu có xu hướng tăng dần theo thời gian
+
+Tiếp theo là tính hệ số tương quan giữa mọi cặp bằng hàm cor
+
+Hàm `cor()` tạo ra một ma trận chứa tất cả các hệ số tương quan từng cặp (pairwise correlations) giữa các biến dự báo trong một bộ dữ liệu.
+
+```{r}
+#cor(Smarket)
+```
+
+Câu lệnh trên sẽ trả về một thông báo lỗi bởi vì `Direction` là một biến định tính (qualitative variable), do đó ta trừ nó đi.
+
+```{r}
+cor(Smarket[,-9])
+```
+
+Đúng như dự đoán, hệ số tương quan giữa các biến trễ (lag variables) và tỷ suất sinh lời hôm nay gần bằng 0. Nói cách khác, dường như có rất ít sự tương quan giữa tỷ suất sinh lời của ngày hôm nay và các ngày trước đó. Mối tương quan đáng kể duy nhất là giữa biến Năm (Year) và Khối lượng giao dịch (Volume). Bằng cách vẽ đồ thị dữ liệu, chúng ta có thể thấy rằng Khối lượng giao dịch đang tăng lên theo thời gian. Nói cách khác, số lượng cổ phiếu trung bình được giao dịch mỗi ngày đã tăng từ năm 2001 đến năm 2005
+
+```{r}
+attach ( Smarket )#truy cập được trực tiếp bằng tên mà không cần phải gọi Data Frame
+```
+
+```{r}
+ plot( Volume ) #biểu đồ chuỗi thời gian đơn giản cho biến Volume
+```
+
+Index là ngày giao dịch nhìn vào biểu đồ phân tán trên ta thấy số lượng giao dịch cổ phiếu tăng lên theo thời gian
+
+# 2. Logistic Regression
+
+### 2.1. Xây dựng mô hình logistic
+
+Tiếp theo, ta sẽ khớp (fit) một mô hình hồi quy logistic nhằm dự báo chiều hướng thị trường (`Direction`) dựa trên các biến từ `Lag1` đến `Lag5` và `Volume`. Hàm `glm()` được sử dụng để khớp các mô hình tuyến tính tổng quát (generalized linear models) – một họ mô hình bao gồm cả hồi quy logistic. Cú pháp của hàm `glm()` hoàn toàn tương tự như hàm `lm()`, ngoại trừ việc chúng ta phải truyền thêm đối số `family=binomial` để báo cho phần mềm R biết cần chạy một mô hình hồi quy logistic thay vì một dạng mô hình tuyến tính tổng quát nào khác
+
+```{r}
+glm.fit<-glm(Direction ~ Lag1+Lag2 +Lag3+ Lag4+Lag5 +Volume ,data =Smarket , family = binomial)
+summary(glm.fit)
+```
+
+Gọi ra hàm glm() dự đoán tình trạng lên xuống của thị trường chứng khoán với biến Lag1+Lag2 +Lag3+ Lag4+Lag5 +Volume với phân phối binomial (nhị phân) với dữ liệu Smarket
+
+Ra được **hệ số hồi quy**
+
+-   **Intercept (**$\beta_0$) $\approx -0.126$: Giá trị này mang dấu âm, cho thấy khi các biến khác bằng 0, xác suất thị trường đi xuống (`Down`) có xu hướng nhỉnh hơn một chút.
+-   **Lag1 (**$\beta_1$) $\approx -0.073$: Hệ số âm cho thấy lợi nhuận ngày hôm qua (`Lag1`) có xu hướng **nghịch biến** với hướng đi hôm nay. Nếu hôm qua thị trường tăng mạnh, xác suất hôm nay sẽ giảm đi một chút.
+-   **Volume** $\approx 0.135$: Đây là hệ số dương, gợi ý rằng khối lượng giao dịch tăng có thể đi kèm với xác suất thị trường đi lên (`Up`) cao hơn, nhưng mức độ tác động không quá lớn.
+
+**Sai số chuẩn (Std. Error):**
+
+-   Nhìn vào cột này, ta thấy các sai số của `Lag` đều quanh mức $0.05$, còn `Volume` là $0.158$.
+
+-   **Nhận xét:** Khác với bài toán vỡ nợ (Default) có sai số cực nhỏ, ở đây sai số chuẩn khá lớn so với giá trị của hệ số $\beta$. Điều này chứng tỏ mô hình **không hề chắc chắn** về các ước lượng này; các biến số học này không mang lại độ tin cậy cao cho dự báo.
+
+**z-statistic và p-value (Độ ý nghĩa):**
+
+-   **p-value:** Biến có p-value nhỏ nhất là `Lag1` ($0.145$), các biến khác đều rất cao (từ $0.39$ đến $0.85$).
+
+-   **Signif. codes:** Bạn sẽ thấy phần này **trống trơn**, không có một dấu sao `*` nào xuất hiện.
+
+-   **Kết luận:** Với mức ý nghĩa phổ biến là $0.05$, **không có biến nào** thực sự có ý nghĩa thống kê. Nói cách khác, các biến quá khứ (`Lag`) và khối lượng (`Volume`) trong mô hình này không giúp ích gì nhiều để "đọc vị" thị trường.
+
+**Độ lệch (Deviance):**
+
+-   **Null deviance (1731.2):** Sai số của mô hình khi chưa có biến nào (chỉ có Intercept).
+
+-   **Residual deviance (1727.6):** Sai số sau khi đã "nạp" cả 6 biến vào.
+
+-   **Nhận xét:** Độ lệch chỉ giảm được vỏn vẹn **3.6 đơn vị** mặc dù đã dùng tới 6 biến. Đây là một mức giảm cực kỳ khiêm tốn, cho thấy mô hình này gần như không bám sát thực tế hơn là bao so với việc đoán mò.
+
+**AIC và Fisher Scoring:**
+
+-   **AIC (1741.6):** Con số này khá lớn, cho thấy mô hình chứa nhiều biến nhưng hiệu quả dự báo lại thấp.
+
+-   **Number of Fisher Scoring iterations: 3:** Thuật toán chỉ mất 3 lần lặp để hội tụ.
+
+Giá trị p-value nhỏ nhất ở đây gắn liền với biến `Lag1`. Hệ số âm của biến dự báo này gợi ý rằng: nếu thị trường có tỷ suất sinh lời dương vào ngày hôm qua, thì khả năng nó tiếp tục tăng điểm vào ngày hôm nay sẽ thấp hơn. Tuy nhiên, với giá trị là $0.15$, mức p-value này vẫn còn tương đối lớn, và do đó không có bằng chứng rõ ràng nào cho thấy tồn tại một mối liên hệ thực sự giữa `Lag1` và `Direction`.
+
+Chúng ta sử dụng hàm `coef()` để truy cập trích xuất riêng các hệ số của mô hình đã khớp này. Chúng ta cũng có thể sử dụng hàm `summary()` để truy cập vào các khía cạnh cụ thể của mô hình, chẳng hạn như giá trị p-value của các hệ số
+
+```{r}
+coef(glm.fit) 
+```
+
+Bảng hệ số đầy đủ
+
+```{r}
+summary(glm.fit)$coef
+```
+
+Lấy cột thứ 4 (p_value của từng biến) cái này dùng để xác định biến nào có ý nghĩa thống kê càng nhỏ càng có ý nghĩa thống kê
+
+```{r}
+summary(glm.fit)$coef[,4]
+```
+
+### 2.2. Dự đoán xác suất
+
+Hàm `predict()` có thể được sử dụng để dự báo xác suất thị trường sẽ tăng điểm, dựa trên các giá trị của những biến dự báo. Tùy chọn `type="response"` yêu cầu R xuất ra các xác suất dưới dạng $P(Y = 1|X)$, thay vì các thông tin khác như giá trị logit. Nếu không có tập dữ liệu mới nào được cung cấp cho hàm `predict()`, thì các xác suất sẽ được tính toán trên chính tập dữ liệu huấn luyện đã được dùng để khớp mô hình hồi quy logistic. Ở đây, chúng ta chỉ in ra 10 giá trị xác suất đầu tiên. Chúng ta biết rằng những giá trị này tương ứng với xác suất thị trường tăng điểm (Up), chứ không phải giảm (Down), bởi vì hàm `contrasts()` chỉ ra rằng phần mềm R đã tạo ra một biến giả (dummy variable) nhận giá trị 1 cho nhãn Up
+
+```{r}
+glm.probs <- predict(glm.fit ,type ="response")
+glm.probs [1:10] # Xem 10 xác suất đầu tiên
+```
+
+Có thể thấy xác suất luôn ở ngưỡng la 0.5 cho thấy các biến Lag không có ý nghĩa nhiều trong việc dự đoán sự lên xuống của cổ phiếu.
+
+```{r}
+contrasts(Direction)
+```
+
+Theo mặc định của R, nó sẽ sắp xếp chữ cái trong từ điển (D đứng trước U), nên nó gán `Down = 0` và `Up = 1`. Để đưa ra dự báo xem thị trường sẽ tăng hay giảm trong một ngày cụ thể, chúng ta phải chuyển đổi các xác suất dự báo này thành các nhãn phân loại (class labels), Tăng (`Up`) hoặc Giảm (`Down`). Hai câu lệnh dưới đây tạo ra một vectơ chứa các dự báo phân loại dựa trên việc xác suất dự báo thị trường tăng là lớn hơn hay nhỏ hơn $0.5$.
+
+Tạo nhãn dự đoán
+
+rep là viết tắt của replicate (lặp lại)
+
+Lệnh `rep("Down", 1250)` yêu cầu R tạo ra một vector (danh sách) gồm đúng **1250 chữ "Down"** xếp thành hàng.
+
+```{r}
+glm.pred<-rep("Down",1250)
+glm.pred
+```
+
+chuyển đổi thành `Up` đối với tất cả các phần tử mà tại đó, xác suất dự báo thị trường tăng vượt quá mức $0.5$. Với các kết quả dự báo này
+
+```{r}
+glm.pred[glm.probs >.5]<-"Up"
+```
+
+### 2.3. Bảng ma trận nhầm lẫn **(confusion matrix)**
+
+Hàm table() sẽ lấy danh sách do mô hình tạo ra (glm.pred) và danh sách kết quả thực tế trên thị trường (Direction). Cả hai danh sách này đều có đúng 1250 phần tử. R sẽ ghép cặp chúng lại theo từng dòng (từ ngày thứ 1 đến ngày thứ 1250).
+
+-   **Ngày 1:** Mô hình đoán `Up`, Thực tế là `Up`.
+
+-   **Ngày 2:** Mô hình đoán `Down`, Thực tế là `Up`.
+
+-   **...**
+
+-   **Ngày 1250:** Mô hình đoán `Up`, Thực tế là `Down`.
+
+Với mỗi cặp kết quả của từng ngày, R sẽ xét xem nó rơi vào trường hợp nào trong 4 khả năng (tổ hợp) sau và cộng dồn số đếm vào tổ hợp đó:
+
+1.  **Dự đoán Down - Thực tế Down (True Negative):** Mô hình đoán trúng thị trường giảm.
+
+2.  **Dự đoán Down - Thực tế Up (False Negative):** Mô hình đoán sai (thị trường tăng nhưng lại đoán giảm). đây còn được gọi là sai lầm loại 2
+
+3.  **Dự đoán Up - Thực tế Down (False Positive):** Mô hình đoán sai (thị trường giảm nhưng lại đoán tăng). đây còn được gọi là sai lầm loại 1
+
+4.  **Dự đoán Up - Thực tế Up (True Positive):** Mô hình đoán trúng thị trường tăng.
+
+```{r}
+table(glm.pred,Smarket$Direction)
+```
+
+Tính accuracy thủ công
+
+```{r}
+(507+145)/1250
+```
+
+Độ chính xác là 52.16%
+
+Cách tính chuyên nghiệp hơn o sánh 2 danh sách, hễ giống nhau thì tính là TRUE (1), khác nhau là FALSE (0), rồi tính trung bình cộng của dãy 1 và 0 đó.
+
+Lệnh `mean(glm.pred == Direction)`
+
+```{r}
+mean(glm.pred == Direction)
+```
+
+Các phần tử nằm trên đường chéo chính của ma trận nhầm lẫn biểu thị các dự báo chính xác, trong khi các phần tử nằm ngoài đường chéo biểu thị các dự báo sai. Do đó, mô hình của chúng ta đã dự báo đúng thị trường tăng điểm trong 507 ngày và giảm điểm trong 145 ngày, tổng cộng có 507 + 145 = 652 dự báo chính xác. Hàm `mean()` có thể được sử dụng để tính toán tỷ lệ số ngày mà dự báo là chính xác. Trong trường hợp này, hồi quy logistic đã dự báo đúng hướng đi của thị trường trong 52.2% thời gian.
+
+Thoạt nhìn, có vẻ như mô hình hồi quy logistic đang hoạt động tốt hơn một chút so với việc đoán ngẫu nhiên. Tuy nhiên, kết quả này là một sự đánh lừa (misleading) bởi vì chúng ta đã huấn luyện và kiểm thử mô hình trên cùng một tập dữ liệu gồm 1.250 quan sát. Nói cách khác, 100% - 52.2% = 47.8% chính là tỷ lệ lỗi huấn luyện (training error rate). Như chúng ta đã thấy trước đây, tỷ lệ lỗi huấn luyện thường quá lạc quan — nó có xu hướng đánh giá thấp (underestimate) tỷ lệ lỗi kiểm thử thực tế (test error rate). Để đánh giá tốt hơn độ chính xác của mô hình hồi quy logistic trong bối cảnh này, chúng ta có thể khớp mô hình bằng cách sử dụng một phần dữ liệu, và sau đó kiểm tra xem nó dự báo tốt đến mức nào trên phần dữ liệu được giữ lại (held-out data). Cách làm này sẽ mang lại một tỷ lệ lỗi thực tế hơn, theo nghĩa là trong thực tiễn, điều chúng ta quan tâm là hiệu năng của mô hình trên những ngày trong tương lai khi mà biến động của thị trường vẫn còn là ẩn số, chứ không phải trên tập dữ liệu đã dùng để khớp nó.
+
+Để thực hiện chiến lược này, đầu tiên chúng ta sẽ tạo một vectơ tương ứng với các quan sát từ năm 2001 đến năm 2004. Sau đó, chúng ta sẽ sử dụng vectơ này để tạo ra một tập dữ liệu kiểm thử (held-out data) bao gồm các quan sát của năm 2005
+
+```{r}
+train <- (Year < 2005)
+```
+
+Đối tượng `train` là một vectơ gồm 1.250 phần tử, tương ứng với các quan sát trong bộ dữ liệu của chúng ta. Các phần tử của vectơ tương ứng với những quan sát xảy ra trước năm 2005 được gán giá trị `TRUE`, trong khi những phần tử tương ứng với các quan sát trong năm 2005 được gán giá trị `FALSE`. Đối tượng `train` là một vectơ Boolean (vectơ logic), vì các phần tử của nó chỉ là `TRUE` và `FALSE`. Các vectơ Boolean có thể được sử dụng để trích xuất một tập con (subset) gồm các hàng hoặc cột của một ma trận. Ví dụ, câu lệnh `Smarket[train,]` sẽ trích xuất ra một ma trận con của bộ dữ liệu thị trường chứng khoán, chỉ chứa các ngày trước năm 2005, vì đó là những ngày mà các phần tử của `train` mang giá trị `TRUE`
+
+```{r}
+Smarket.2005 <- Smarket[!train,] # Lấy toàn bộ các hàng khác tập train
+dim(Smarket.2005)
+```
+
+Ký hiệu `!` có thể được dùng để đảo ngược (phủ định) tất cả các phần tử của một vectơ Boolean. Nghĩa là, `!train` là một vectơ tương tự như `train`, ngoại trừ việc các phần tử là `TRUE` trong `train` sẽ bị hoán đổi thành `FALSE` trong `!train`, và các phần tử `FALSE` trong `train` sẽ bị hoán đổi thành `TRUE`. Do đó, `Smarket[!train,]` tạo ra một ma trận con chứa các quan sát mà `train` nhận giá trị `FALSE` — tức là các quan sát có ngày tháng nằm trong năm 2005. Kết quả đầu ra cho thấy có 252 quan sát như vậy.
+
+```{r}
+Direction.2005 <- Direction[!train]
+```
+
+Đây sẽ là đáp án gốc
+
+Bây giờ, chúng ta khớp một mô hình hồi quy logistic chỉ sử dụng tập con các quan sát tương ứng với những ngày trước năm 2005, thông qua đối số `subset`. Sau đó, chúng ta thu được các xác suất dự báo về việc thị trường chứng khoán tăng điểm cho từng ngày trong tập kiểm thử (test set) của chúng ta — tức là cho các ngày trong năm 2005
+
+```{r}
+glm.fits <- glm(Direction ~ Lag1+Lag2+Lag3+Lag4+Lag5+Volume,
+               data = Smarket,
+               family = binomial,
+               subset = train)
+summary(glm.fits)
+```
+
+gọi hàm glm() với dự đoán lên xuống của thị trường chứng khoán với các biến quan sát là như cũ dữ liệu smarket với phân phối nhị phân và subset = train chỉ cho phép mô hình chạy dữ liệu chỉ trên tập train đã tách bên trên
+
+Hệ số: khác với mô hình bên trên hệ số Volume ở đây **(**$\approx -0.116$) - Hệ số âm có nghĩa khi khối lượng giao dịch tăng lên thì xác suất thị trường tăng sẽ giảm xuống 1 chút. Còn lại các hệ số kia đều bé và cũng có p_value cao nên ko có mang nhiều ý nghĩa.
+
+-   Null deviance: là sai số khi mô hình chỉ có hệ số beta 0
+
+-   Residual deviance: là sai số khi ta thêm 9 biến vào và thấy cũng ko tăng lên bao nhiêu. Cho thấy mô hình chưa hiệu quả lắm so với việc đoán bừa
+
+Dự đoán trên tập test
+
+```{r}
+glm.probs <- predict(glm.fits, Smarket.2005, type="response")
+glm.probs [1:10] # Lấy 10 ngày đầu tiên
+```
+
+Lưu ý rằng chúng ta đã huấn luyện và kiểm thử mô hình của mình trên hai bộ dữ liệu hoàn toàn tách biệt: quá trình huấn luyện được thực hiện bằng cách chỉ sử dụng các ngày trước năm 2005, và quá trình kiểm thử được thực hiện bằng cách chỉ sử dụng các ngày trong năm 2005. Cuối cùng, chúng ta tính toán các kết quả dự báo cho năm 2005 và đối chiếu chúng với những biến động thực tế của thị trường trong khoảng thời gian đó
+
+Gán nhãn cho tập test như trên
+
+```{r}
+glm.pred <- rep("Down", 252)
+glm.pred[glm.probs > .5] <- "Up"
+```
+
+Lập ma trận nhầm lẫn cho tập test
+
+```{r}
+table(glm.pred, Direction.2005)
+```
+
+tính độ chính xác
+
+```{r}
+mean(glm.pred == Direction.2005) 
+```
+
+Độ chính xác là 48% còn thấp hơn khi chỉ dự đoán bừa
+
+tính tỷ lệ lỗi
+
+```{r}
+mean(glm.pred != Direction.2005) 
+```
+
+Ký hiệu `!=` có nghĩa là 'không bằng' (not equal to), và do đó câu lệnh cuối cùng tính toán tỷ lệ lỗi trên tập kiểm thử (test set error rate). Kết quả khá đáng thất vọng: tỷ lệ lỗi kiểm thử lên tới 52%, tức là còn tệ hơn cả việc đoán ngẫu nhiên! Tất nhiên, kết quả này không có gì quá ngạc nhiên, bởi vì nhìn chung người ta không kỳ vọng có thể sử dụng tỷ suất sinh lời của các ngày trước đó để dự báo hiệu năng tương lai của thị trường. (Rốt cuộc thì, nếu thực sự làm được điều đó, các tác giả của cuốn sách này hẳn đã ra ngoài kiếm tiền làm giàu chứ chẳng ngồi đây viết sách giáo khoa thống kê làm gì).
+
+Chúng ta nhớ lại rằng mô hình hồi quy logistic ban đầu có các giá trị p-value rất mờ nhạt (underwhelming) gắn liền với tất cả các biến dự báo, và p-value nhỏ nhất, dù cũng không hề nhỏ, thuộc về `Lag1`. Có lẽ bằng cách loại bỏ những biến dường như không có ích trong việc dự báo `Direction`, chúng ta có thể thu được một mô hình hiệu quả hơn. Rốt cuộc, việc sử dụng các biến dự báo không có mối quan hệ thực sự nào với biến phản hồi thường có xu hướng làm suy giảm tỷ lệ lỗi kiểm thử (bởi vì những biến này gây ra sự gia tăng Phương sai mà không đem lại sự sụt giảm tương ứng về Độ chệch), do đó việc loại bỏ các biến này đổi lại có thể mang đến sự cải thiện. Dưới đây, chúng tôi đã khớp lại (refit) mô hình hồi quy logistic chỉ sử dụng `Lag1` và `Lag2`, những biến có vẻ như mang lại sức mạnh dự báo cao nhất trong mô hình logistic ban đầu.
+
+```{r}
+glm.fits <- glm(Direction ~ Lag1 + Lag2,
+               data = Smarket,
+               family = binomial,
+               subset = train)
+```
+
+```{r}
+glm.probs <- predict(glm.fits, Smarket.2005, type="response")
+glm.pred <- rep("Down", 252)
+glm.pred[glm.probs > .5] <- "Up"
+table(glm.pred, Direction.2005)
+```
+
+tính độ chính xác
+
+```{r}
+mean(glm.pred == Direction.2005)
+```
+
+Bây giờ, các kết quả có vẻ khả quan hơn: 56% các biến động hàng ngày đã được dự báo chính xác. Ma trận nhầm lẫn cho thấy rằng, vào những ngày hồi quy logistic dự báo thị trường sẽ giảm, nó chỉ đúng 50% thời gian. Tuy nhiên, vào những ngày nó dự báo thị trường tăng, tỷ lệ chính xác đạt 58%.
+
+Giả sử chúng ta muốn dự báo biến động gắn liền với các giá trị cụ thể của `Lag1` và `Lag2`. Cụ thể, chúng ta muốn dự báo Chiều hướng (`Direction`) vào một ngày mà `Lag1` và `Lag2` có giá trị lần lượt là 1.2 và 1.1, và vào một ngày mà chúng bằng 1.5 và -0.8. Chúng ta thực hiện điều này bằng cách sử dụng hàm `predict()`
+
+```{r}
+predict(glm.fits,
+        newdata = data.frame(Lag1=c(1.2,1.5),
+                              Lag2=c(1.1,-0.8)),
+        type="response")
+```
+
+Trả về xác suất:
+
+-   P(Up \| Lag1=1.2, Lag2=1.1) = 0.47 tức là thị trường sẽ giảm
+
+-   P(Up \| Lag1=1.5, Lag2=-0.8) = 0.49 tức là thị trường cũng sẽ giảm
+
+Mặc dù đã tinh gọn các biến nhiễu, Hồi quy Logistic vẫn không thể vạch ra một ranh giới phân loại đủ tốt do bản chất phi tham số yếu của nó trên dữ liệu nhiễu. Để khắc phục điều này, thuật toán Phân tích biệt thức tuyến tính (LDA) sẽ được triển khai, áp đặt một cấu trúc toán học chặt chẽ hơn thông qua giả định về phân phối chuẩn và sự đồng nhất của ma trận hiệp phương sai giữa các nhóm.
+
+# 3. Linear Discriminant Analysis
+
+Bây giờ chúng ta sẽ thực hiện phân tích LDA trên bộ dữ liệu `Smarket`. Trong R, chúng ta khớp một mô hình LDA bằng cách sử dụng hàm `lda()`, hàm này thuộc thư viện `MASS`. Lưu ý rằng cú pháp của hàm `lda()` giống hệt như cú pháp của hàm `lm()`, và giống với hàm `glm()` ngoại trừ việc không có tùy chọn `family`. Chúng ta khớp mô hình chỉ bằng cách sử dụng các quan sát trước năm 2005.
+
+Đầu tiên cần gọi thư viện MASS để gọi hàm lda()
+
+```{r}
+library(MASS)
+```
+
+Sau đó gọi hàm lda() để train trên tập dữ liệu 2001-2004 (subset = train)
+
+Ước lượng sự lên xuống của thị trường với 2 biến lag1 và lag2 dữ liệu là smarket
+
+```{r}
+lda.fit <- lda(Direction ~ Lag1 + Lag2, data = Smarket, subset = train)
+lda.fit
+```
+
+Đầu tiên ta có ước lượng tiên nghiệm với 48% ngày giảm và 52% ngày tăng
+
+Group mean ở đây chính là vector trung bình nhóm hay còn gọi là kì vọng có điều kiện ở đây cụ thể:
+
+$\mathbb{E}(Lag1|Down)=0.07$
+
+$\mathbb{E}(Lag1|Up)=-0.07$
+
+$\mathbb{E}(Lag2|Down)=0.06$
+
+$\mathbb{E}(Lag2|Up)=0.009$
+
+Những con số này cho thấy có một xu hướng là tỷ suất sinh lợi của hai ngày trước đó thường mang giá trị âm vào những ngày thị trường tăng điểm, và một xu hướng là tỷ suất sinh lợi của các ngày trước đó mang giá trị dương vào những ngày thị trường sụt giảm.
+
+*Các hệ số của biệt thức tuyến tính (coefficients of linear discriminants)* cung cấp tổ hợp tuyến tính của Lag1 và Lag2 được sử dụng để tạo thành quy tắc quyết định LDA. Nói cách khác, đây chính là các hệ số nhân của các phần tử thuộc $X = x$ trong phương trình ranh giới quyết định. Nếu $-0.8167 \times \text{Lag1} - 0.311 \times \text{Lag2}$ có giá trị lớn, thì bộ phân loại LDA sẽ dự đoán thị trường tăng, và nếu giá trị này nhỏ, thì bộ phân loại LDA sẽ dự đoán thị trường giảm.
+
+Hàm `plot()` tạo ra các đồ thị của các hàm biệt thức tuyến tính, thu được bằng cách tính toán \$-0.642 \times \text{Lag1} - 0.514 \times \text{Lag2}\$ cho từng quan sát trong tập huấn luyện.
+
+```{r}
+plot(lda.fit)
+```
+
+Đây là biểu đồ histogram dang cột thẳng đứng lấy từ phương trình $\text{LD1}=-0.8167 \times \text{Lag1} - 0.311 \times \text{Lag2}$ để tính điểm số LD1 cho từng ngày chia điểm số đó làm 2 nhóm là up and down. Quan sát ta thấy được sự chồng lấp và ko có sự phân biệt giữa ngày lên và ngày xuống.
+
+Hàm `predict()` trả về một danh sách (list) gồm ba phần tử. Phần tử đầu tiên, `class`, chứa các dự báo của LDA về biến động của thị trường. Phần tử thứ hai, `posterior`, là một ma trận mà cột thứ $k$ của nó chứa xác suất hậu nghiệm (posterior probability) cho biết quan sát tương ứng thuộc về lớp thứ $k$. Cuối cùng, `x` chứa các giá trị của hàm biệt thức tuyến tính, như đã mô tả ở trên.
+
+```{r}
+lda.preds <- predict(lda.fit, Smarket.2005)
+names(lda.preds)
+```
+
+Hàm predict() dự báo mô hình đã được train (lad.fit) và bắt nó chạy trên tập dữ liệu test. Kết quả được lưu vào biến lda.pred. Và nó trả về một list bao gồm:
+
+-   class **(Nhãn phân loại)**: Chứa dãy 252 chữ "Up" hoặc "Down". R quyết định nhãn này dựa trên nguyên lý **MAP (Maximum A Posteriori - Tối đa hóa xác suất hậu nghiệm)**. Nghĩa là, ngày hôm đó xác suất Bayes của nhóm nào lớn hơn thì R sẽ dán cứng nhãn của nhóm đó.
+
+    Ví dụ: Ta thử in ra 5 ngày đầu năm 2005
+
+    ```{r}
+    lda.preds$class[1:5]
+    ```
+
+-   posterior **(Ma trận xác suất Bayes):** Đây là một ma trận gồm 2 cột chứa các con số xác suất gốc (ví dụ: $0.51$, $0.48$,...). Cột 1 là xác suất thị trường Down, cột 2 là xác suất thị trường Up. Tổng 2 cột của mỗi hàng luôn bằng $1$. Bên nào lớn hơn ta sẽ lấy bên đó và gán nó như bên trên.
+
+    ```{r}
+    lda.preds$posterior[1:5, ]
+    ```
+
+-   **`x` (Tọa độ không gian chiếu):** Chứa **điểm số biệt thức tuyến tính (Linear discriminant scores)**. Nó chính là kết quả của phép tính: $-0.8167 \times Lag1 - 0.311 \times Lag2$ áp dụng cho dữ liệu năm 2005. Điểm số này xác định vị trí của ngày giao dịch đó trên cái trục tọa độ 1 chiều LD1 mà ta đã thấy ở biểu đồ trước.
+
+    ```{r}
+    lda.preds$x[1:5, ]
+    ```
+
+Ta xem nhãn mà vừa được dự báo
+
+```{r}
+lda.preds$class
+```
+
+Giờ đối chiếu với đáp án thực tế và lập ma trận nhầm lẫn với hàm table()
+
+```{r}
+table(lda.preds$class, Direction.2005)
+```
+
+Tính độ chính xác
+
+```{r}
+mean(lda.preds$class==Direction.2005)
+```
+
+Mô hình có độ chính xác là 55.9%.
+
+Áp dụng ngưỡng 50% cho các xác suất hậu nghiệm cho phép ta tái tạo lại các kết quả dự báo được chứa trong `lda.pred$class`
+
+Đếm ngày mà xác suất lớn hơn hoặc bằng 0.5 của cột 1 chính là cột down
+
+```{r}
+sum(lda.preds$posterior[,1]>=.5)
+
+```
+
+Tổng số ngày dự đoán down là 70
+
+Đếm ngày mà xác suất nhỏ hơn 0.5 của cột 1 chính là cột down để ra tổng số ngày dự đoán up
+
+```{r}
+sum(lda.preds$posterior[,1]<.5)
+
+```
+
+Tổng số ngày dự đoán up là 182
+
+Lưu ý rằng xác suất hậu nghiệm được xuất ra bởi mô hình tương ứng với xác suất thị trường sẽ giảm điểm:
+
+Lấy 20 dòng đầu tiên của dự đoán và chỉ lấy cột 1 tức là cột Down
+
+```{r}
+lda.preds$posterior[1:20,1]
+```
+
+Ta thấy nếu xác suất ở cột down \<0.5 thì sẽ dán nhãn là up, nếu \>=0.5 thì sẽ dán nhãn là down
+
+```{r}
+lda.preds$class[1:20]
+```
+
+-   Con số `[1]` ở đầu dòng thứ nhất báo cho bạn biết: Chữ "Up" ngay sau nó là phần tử thứ $1$ trong danh sách.
+
+-   Con số `[15]` ở đầu dòng thứ hai báo rằng: Chữ "Up" ngay sau nó là phần tử thứ $15$.
+
+Nếu muốn sử dụng một ngưỡng xác suất hậu nghiệm khác với mức 50% để đưa ra các dự báo, chúng ta hoàn toàn có thể làm điều đó một cách dễ dàng. Ví dụ, giả sử chúng ta chỉ muốn dự báo thị trường giảm điểm nếu như chúng ta cực kỳ chắc chắn rằng thị trường thực sự sẽ giảm vào ngày hôm đó — chẳng hạn, nếu xác suất hậu nghiệm đạt ít nhất 90%.
+
+```{r}
+sum(lda.preds$posterior[,1]>.9)
+```
+
+Không có bất kỳ ngày nào trong năm 2005 đạt được ngưỡng đó! Trên thực tế, xác suất hậu nghiệm lớn nhất dự báo thị trường giảm trong toàn bộ năm 2005 chỉ là 52.02%
+
+# 4. Quadratic Discriminant Analysis
+
+ndefinedGọi hàm qda() dự báo cột Direction bằng Lag1 và Lag2 trên tập train với dữ liệu là smarket
+
+```{r}
+qda.fit <- qda(Direction ~ Lag1 + Lag2, data = Smarket, subset = train)
+qda.fit
+```
+
+Ta được:
+
+Xác suất tiên nghiệm tỷ lệ ngày thị trường lên bà tỷ lệ ngày thị trường xuống
+
+Group mean ở đây chính là vector trung bình nhóm hay còn gọi là kì vọng có điều kiện ở đâyundefined
+
+Kết quả đầu ra bao gồm các giá trị trung bình nhóm (group means). Tuy nhiên, nó không chứa các hệ số của hàm biệt thức tuyến tính (coefficients of the linear discriminants), bởi vì bộ phân loại QDA được xây dựng dựa trên một hàm bậc hai của các biến dự báo, chứ không phải là một hàm tuyến tính (bậc nhất). Hàm `predict()` hoạt động theo cơ chế giống hệt như khi áp dụng cho LDA.
+
+```{r}
+qda.class<-predict(qda.fit,Smarket.2005)$class
+```
+
+Ta lấy nhãn quyết định cuối cùng
+
+```{r}
+# qda.class$class
+```
+
+Ta lập ma trận nhầm lẫn bằng hàm table() để kiểm tra so sánh
+
+```{r}
+table(qda.class,Direction.2005)
+```
+
+Tính độ chính xác
+
+```{r}
+mean(qda.class==Direction.2005)
+```
+
+"Thật thú vị là, các dự báo của QDA đạt độ chính xác lên tới gần 60%, mặc dù tập dữ liệu năm 2005 hoàn toàn không được sử dụng để huấn luyện mô hình. Mức độ chính xác này là khá ấn tượng đối với dữ liệu thị trường chứng khoán – một lĩnh vực vốn nổi tiếng là cực kỳ khó để có thể mô hình hóa chuẩn xác. Điều này gợi ý rằng, giả định về ranh giới dạng bậc hai (quadratic form) của QDA có lẽ đã nắm bắt được bản chất thực sự của mối quan hệ này một cách chính xác hơn so với các giả định dạng tuyến tính (linear forms) của LDA và Hồi quy Logistic. Tuy nhiên, chúng tôi khuyến cáo nên đánh giá lại hiệu năng của phương pháp này trên một tập dữ liệu kiểm thử (test set) lớn hơn, trước khi bạn mang tiền đi 'đánh cược' rằng cách tiếp cận này có thể liên tục chiến thắng thị trường!"
+
+# **5. K-Nearest Neighbors**
+
+Bây giờ ta sẽ thực hiện KNN bằng hàm `knn()`, hàm này thuộc thư viện `class` cần gọi thư viện class
+
+```{r}
+library(class)
+```
+
+Hàm này hoạt động khá khác biệt so với các hàm khớp mô hình (model-fitting) khác mà chúng ta đã gặp cho đến nay. Thay vì cách tiếp cận hai bước: đầu tiên là huấn luyện mô hình và sau đó dùng mô hình đó để đưa ra dự báo, hàm `knn()` thực hiện dự báo chỉ bằng một câu lệnh duy nhất. Ta sử dụng hàm `cbind()` (viết tắt của column bind - ghép cột) để ghép các biến `Lag1` và `Lag2` lại với nhau thành hai ma trận riêng biệt: một cho tập huấn luyện và một cho tập kiểm thử. Hàm này yêu cầu 4 đầu vào:
+
+1.  Một ma trận chứa các biến dự báo của tập dữ liệu huấn luyện, được gán nhãn là `train.X` ở bên dưới.
+
+    ```{r}
+    train.X <- cbind(Lag1,Lag2)[train,]
+    ```
+
+2.  Một ma trận chứa các biến dự báo của tập dữ liệu mà chúng ta muốn đưa ra dự đoán (tập kiểm thử), được gán nhãn là `test.X` ở bên dưới.
+
+    ```{r}
+    test.X <- cbind(Lag1,Lag2)[!train,]
+    ```
+
+3.  Một vectơ chứa các nhãn phân loại (class labels) cho các quan sát trong tập huấn luyện, được gán nhãn là `train.Direction` ở bên dưới.
+
+    ```{r}
+    train.Direction <- Direction[train]
+    ```
+
+4.  Một giá trị cho $K$, tức là số lượng 'láng giềng' gần nhất được sử dụng bởi bộ phân loại.
+
+Bây giờ, hàm `knn()` có thể được sử dụng để dự báo biến động của thị trường cho các ngày trong năm 2005. Chúng ta thiết lập một hạt giống ngẫu nhiên (random seed) trước khi áp dụng `knn()` bởi vì, nếu có nhiều quan sát có cùng khoảng cách (hòa nhau) khi xét làm láng giềng gần nhất, phần mềm R sẽ phá vỡ thế cân bằng này một cách ngẫu nhiên. Do đó, việc thiết lập hạt giống là bắt buộc nhằm đảm bảo tính tái lập (reproducibility) của các kết quả.
+
+```{r}
+set.seed(1)
+```
+
+Dự đoán với K=1
+
+```{r}
+knn.pred <- knn(train.X, test.X, train.Direction, k = 1)
+table(knn.pred, Direction.2005)
+```
+
+tính độ chính xác
+
+```{r}
+mean(knn.pred == Direction.2005)
+```
+
+Kết quả khi sử dụng $K = 1$ không mấy khả quan, vì chỉ có **50%** số quan sát được dự báo chính xác. Tất nhiên, nguyên nhân có thể nằm ở việc thiết lập $K = 1$ đã dẫn đến một mô hình khớp với dữ liệu quá mức linh hoạt (overly flexible fit). Dưới đây, chúng tôi lặp lại phép phân tích này bằng cách sử dụng $K = 3$
+
+```{r}
+knn.pred<-knn(train.X,test.X,train.Direction,k=3)
+table(knn.pred,Direction.2005)
+mean(knn.pred==Direction.2005)
+
+```
+
+Kết quả đã có sự cải thiện nhẹ. Tuy nhiên, việc tiếp tục tăng giá trị $K$ lại không mang lại thêm bất kỳ sự cải thiện nào. Có vẻ như đối với bộ dữ liệu này, phương pháp QDA đang cho ra kết quả tốt nhất trong số các phương pháp mà chúng ta đã khảo sát cho đến hiện tại
+
+# 6. An Application to Caravan Insurance Data - Ứng dụng vào Tập dữ liệu Bảo hiểm Caravan (Xe nhà lưu động)
+
+Cuối cùng, ta sẽ áp dụng phương pháp KNN vào tập dữ liệu `Caravan`, một phần của thư viện `ISLR`.
+
+```{r}
+dim(Caravan)
+```
+
+Tập dữ liệu này bao gồm **85 biến dự báo** đo lường các đặc điểm nhân khẩu học của 5.822 cá nhân.
+
+```{r}
+names(Caravan)
+```
+
+Biến phản hồi là **Purchase** (Mua hàng), cho biết một cá nhân cụ thể có mua hợp đồng bảo hiểm caravan hay không.
+
+```{r}
+attach(Caravan)
+```
+
+Thống kê biến phân loại `Purchase` xem có bao nhiêu người "Yes" (Mua) và "No" (Không mua)
+
+```{r}
+summary(Purchase)
+```
+
+```{r}
+348/5822
+```
+
+Trong tập dữ liệu này, chỉ có **6%** số người thực tế đã mua bảo hiểm caravan.
+
+Bởi vì bộ phân loại KNN dự đoán lớp của một quan sát kiểm tra (test observation) cho trước bằng cách xác định các quan sát nằm gần nó nhất, nên **thang đo của các biến (scale of the variables) rất quan trọng**. Bất kỳ biến nào có thang đo lớn sẽ có tác động lớn hơn nhiều đến khoảng cách giữa các quan sát, và do đó ảnh hưởng đến bộ phân loại KNN nhiều hơn so với các biến có thang đo nhỏ.
+
+Ví dụ, hãy tưởng tượng một tập dữ liệu chứa hai biến: mức lương và độ tuổi (được đo lần lượt bằng đô la và số năm). Đối với thuật toán KNN, mức chênh lệch 1.000 đô la trong tiền lương là khổng lồ so với mức chênh lệch 50 năm về tuổi tác. Hậu quả là, mức lương sẽ hoàn toàn chi phối kết quả phân loại của KNN, và tuổi tác sẽ hầu như không có tác động gì. Điều này hoàn toàn đi ngược lại với trực giác của chúng ta, vì thực tế chênh lệch lương 1.000 đô la là khá nhỏ so với khoảng cách lên tới 50 năm tuổi.
+
+Hơn nữa, tầm quan trọng của thang đo đối với thuật toán KNN còn dẫn đến một vấn đề khác: nếu chúng ta đo lường mức lương bằng đồng Yên Nhật, hoặc đo lường tuổi tác bằng số phút, thì chúng ta sẽ nhận được các kết quả phân loại rất khác so với khi hai biến này được đo lường bằng đô la và số năm.
+
+Một cách tốt để xử lý vấn đề này là **chuẩn hóa (standardize)** dữ liệu, sao cho tất cả các biến đều có giá trị trung bình bằng 0 và độ lệch chuẩn bằng 1. Khi đó, tất cả các biến sẽ nằm trên một thang đo có thể so sánh được với nhau. Hàm `scale()` trong R thực hiện chính xác nhiệm vụ này. Khi chuẩn hóa dữ liệu, chúng ta loại trừ cột 86, bởi vì đó là biến định tính *Purchase* (Mua hàng).
+
+```{r}
+standardized.X=scale(Caravan[,-86])
+```
+
+Hàm `var()` dùng để tính **phương sai** (variance).
+
+```{r}
+var(Caravan[,1])
+```
+
+Phương sai của cột 1 - biến `MOSTYPE` là 165
+
+```{r}
+var(Caravan[,2])
+```
+
+Phương sai của cột 2 - biến `MAANTHUI` là 0.165 . Phương sai của cột 1 là 165, lớn gấp **1000 lần** phương sai của cột 2 (0.165). Thật là vô lí, bây giờ chúng ta xem xét tập `standardized.X` (tập dữ liệu đã được đưa qua hàm `scale()`)
+
+```{r}
+var(standardized.X[,1])
+```
+
+```{r}
+var(standardized.X[,2])
+```
+
+```{r}
+mean(standardized.X[,1])
+```
+
+Bây giờ, mọi cột của tập dữ liệu `standardized.X` đều có độ lệch chuẩn bằng 1 và giá trị trung bình bằng 0.
+
+Tiếp theo, ta chia các quan sát thành một tập kiểm tra (test set) bao gồm 1.000 quan sát đầu tiên, và một tập huấn luyện (training set) chứa các quan sát còn lại.
+
+```{r}
+test=1:1000
+```
+
+Vector `test` là một dãy số tự nhiên, với các giá trị từ 1 đến 1000.
+
+```{r}
+train.X= standardized.X[-test ,]
+#train.
+```
+
+Việc gõ `standardized.X[test,]` sẽ trích xuất ra một ma trận con chứa các quan sát có số thứ tự từ 1 đến 1000
+
+```{r}
+test.X= standardized.X[test ,]
+#test.X
+```
+
+trong khi gõ `standardized.X[-test,]` sẽ tạo ra một ma trận con chứa các quan sát có số thứ tự *không* nằm trong khoảng từ 1 đến 1000.
+
+Tương tự như việc phân chia không gian đặc trưng (tập X), bnrow(train.X) \# Xem số dòng của tập X
+
+length(train.Y) \# Xem số lượng nhãn của tập Ynhãn của tập dữ liệu huấn luyện (bằng cách loại bỏ 1.000 quan sát đầu tiên thông qua chỉ số `-test`), trong khi `test.Y` lưu trữ kết quả thực tế của 1.000 quan sát trong tập kiểm tra nhằm mục đích đánh giá hiệu suất của mô hình.
+
+```{r}
+train.Y=Purchase[-test]
+test.Y=Purchase[test]
+```
+
+```{r}
+nrow(train.X)  # Xem số dòng của tập X
+length(train.Y) # Xem số lượng nhãn của tập Y
+```
+
+```{r}
+set.seed(1)
+```
+
+Mô hình phân loại KNN được khởi tạo và huấn luyện thông qua hàm `knn()`. Thuật toán nhận đầu vào là ma trận đặc trưng của tập huấn luyện (`train.X`) và tập kiểm tra (`test.X`), kết hợp cùng vector nhãn đích (`train.Y`). Tham số siêu tham số (hyperparameter) K được thiết lập bằng 1, nghĩa là nhãn dự đoán cho mỗi quan sát trong tập kiểm tra sẽ được gán hoàn toàn dựa trên nhãn của điểm dữ liệu gần nhất (nearest neighbor) trong không gian huấn luyện. Chuỗi kết quả dự báo sau đó được lưu trữ vào vector `knn.pred`
+
+```{r}
+knn.pred<-knn(train.X, test.X, train.Y, k=1)
+```
+
+Kiểm tra tỷ lệ lỗi
+
+```{r}
+mean(test.Y!=knn.pred)
+```
+
+```{r}
+mean(test.Y!="No")
+```
+
+Tỷ lệ dự đoán lỗi của mô hình KNN trên 1.000 quan sát thuộc tập kiểm thử là dưới 12% một chút. Thoạt nhìn, kết quả này có vẻ khá tốt. Tuy nhiên, vì thực tế chỉ có 6% khách hàng mua bảo hiểm, chúng ta hoàn toàn có thể giảm tỷ lệ lỗi xuống mức 6% chỉ bằng cách luôn luôn dự đoán là "Không mua" (No) bất kể giá trị của các biến dự báo là gì!
+
+Giả sử có một khoản chi phí không hề nhỏ để cố gắng bán bảo hiểm cho một cá nhân. Ví dụ, có thể nhân viên kinh doanh phải trực tiếp đến gặp từng khách hàng tiềm năng. Nếu công ty cố gắng bán bảo hiểm cho một nhóm khách hàng chọn ngẫu nhiên, thì tỷ lệ thành công sẽ chỉ là 6%, một con số quá thấp so với các chi phí phải bỏ ra. Thay vào đó, công ty chỉ muốn tiếp cận những khách hàng có khả năng cao sẽ mua bảo hiểm. Vì vậy, **tỷ lệ lỗi tổng thể (overall error rate) không mang nhiều ý nghĩa ở đây. Thay vào đó, tỷ lệ những người được dự đoán đúng là sẽ mua bảo hiểm mới là điều đáng quan tâm.**
+
+```{r}
+table(knn.pred,test.Y)
+```
+
+```{r}
+9/(68+9)
+```
+
+Hóa ra mô hình KNN với `K = 1` làm tốt hơn nhiều so với việc đoán ngẫu nhiên khi xét riêng trên nhóm khách hàng được mô hình dự đoán là sẽ mua. Cụ thể, trong số 77 khách hàng được dự đoán mua, có 9 người (tương đương 11,7%) thực sự mua bảo hiểm. Tỷ lệ này cao gấp đôi so với mức 6% nếu chúng ta chỉ đoán mò.
+
+Khi sử dụng **K = 3**
+
+```{r}
+knn.pred=knn(train.X,test.X,train.Y,k=3)
+table(knn.pred,test.Y)
+```
+
+```{r}
+5/(5+21)
+```
+
+tỷ lệ thành công (chốt sale) tăng lên 19%
+
+Khi sử dụng **K=5**
+
+```{r}
+knn.pred=knn(train.X,test.X,train.Y,k=5)
+table(knn.pred,test.Y)
+```
+
+```{r}
+4/(4+11)
+```
+
+tỷ lệ này đạt 26,7%. Con số này cao gấp hơn bốn lần so với tỷ lệ có được từ việc đoán ngẫu nhiên (6%). Rõ ràng là mô hình KNN đang thực sự tìm ra được những quy luật đáng giá trong một bộ dữ liệu khó nhằn!
+
+Để so sánh, chúng ta cũng có thể chạy một mô hình hồi quy logistic trên cùng bộ dữ liệu.
+
+```{r}
+glm.fits=glm(Purchase~.,data=Caravan,family=binomial,subset=-test)
+glm.probs=predict(glm.fits,Caravan[test,],type="response")
+glm.pred=rep("No",1000)
+glm.pred[glm.probs>.5]="Yes"
+table(glm.pred,test.Y)
+```
+
+Nếu chúng ta sử dụng mức 0.5 làm ngưỡng xác suất cắt (cut-off) để phân loại, thì chúng ta sẽ gặp một vấn đề: chỉ có đúng 7 người trong tập kiểm thử được dự đoán là sẽ mua bảo hiểm. Tệ hơn nữa, chúng ta đã đoán sai cả 7 trường hợp này.
+
+Tuy nhiên, chúng ta không bị ép buộc phải dùng ngưỡng 0.5. Thay vào đó, nếu chúng ta dự đoán là 'Có mua' mỗi khi xác suất dự đoán vượt qua mức 0.25
+
+```{r}
+glm.pred=rep("No",1000)
+glm.pred[glm.probs>.25]="Yes"
+table(glm.pred,test.Y)
+11/(22+11)
+```
+
+ta sẽ thu được kết quả tốt hơn nhiều: mô hình dự đoán có 33 người sẽ mua bảo hiểm, và chúng ta đã đoán đúng cho khoảng 33% trong số đó (tức là 11 người). Tỷ lệ này tốt hơn gấp 5 lần so với việc đoán ngẫu nhiên!
